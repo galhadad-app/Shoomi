@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#060b1a">
-<title>מה הנעל שלך אומרת עליך? · כותרת ממורכזת</title>
+<title>מה הנעל שלך אומרת עליך? · סריקה פעילה</title>
 <meta name="claude:search" content="אפליקציית מובייל בעברית לניתוח אישיות משעשע לפי נעל: במסך הפתיחה ובבחירת סוג הנעל יש תמונות נעליים ריאליסטיות בכחול וירוק; במסך הפתיחה קרוסלה אופקית של נעליים הזויות שזזה לאט ואפשר לגלול באצבע. מצלמים את הנעל, סורק לייזר, ודו״ח עם סיכות ממוספרות על התמונה, טבעות מדדים, ממצאים וחוזקות. עיצוב אורורה כהה בכחול, טורקיז וירוק ליים, ותמונה לסטורי.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;700;900&display=swap" rel="stylesheet">
@@ -289,8 +289,8 @@ function go(id){if(id==='home')run++;document.documentElement.classList.toggle('
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){e.preventDefault();go(b.dataset.go)}});
 
 /* photo */
-let sample=null,blob=null,photo=null,busy=false;
-(async()=>{try{const s=await window.claude?.use?.('sample');if(s&&(await s.limits()).images)sample=s}catch(e){}})();
+let blob=null,photo=null,busy=false;
+const sampleP=(async()=>{try{const s=await window.claude?.use?.('sample');if(s&&(await s.limits()).images)return s}catch(e){}return null})();
 const setStatus=(t,err)=>{const s=$('status');s.textContent=t;s.classList.toggle('err',!!err)};
 ['cam','file'].forEach(id=>$(id).addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)load(f)}));
 function load(f){if(!f.type.startsWith('image/')){toast('צריך קובץ תמונה');return}
@@ -312,9 +312,10 @@ async function scanAnim(media,steps,job,my){
   p=100;set(100);clearInterval(pt);await wait(400)}
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-$('go').onclick=async()=>{if(busy||!blob)return;
-  if(!sample){setStatus('הניתוח מתמונה לא זמין בתצוגה הזו. אפשר לבחור סוג נעל במקום.',1);return}
-  busy=true;const my=++run,url=photo;
+$('go').onclick=async()=>{if(busy||!blob)return;busy=true;setStatus('מתחבר לסורק…');
+  const sample=await Promise.race([sampleP,wait(15000).then(()=>null)]);setStatus('');
+  if(!sample){busy=false;setStatus('הניתוח מתמונה לא זמין בתצוגה הזו. אפשר לבחור סוג נעל במקום.',1);return}
+  const my=++run,url=photo;
   const keys=KEYS.map(k=>`${k}=${S[k].n}`).join(', ');
   const prompt=`אתה מנתח אישיות משעשע וחביב לפי נעליים, באפליקציית בידור בעברית בשם "מה הנעל שלך אומרת עליך?". הסתכל בתמונה.
 אם אין בתמונה נעל, החזר {"shoe":false}.
