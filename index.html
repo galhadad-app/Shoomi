@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#060b1a">
-<title>מה הנעל שלך אומרת עליך? · סריקה פעילה</title>
+<title>מה הנעל שלך אומרת עליך? · סריקה עם אבחון</title>
 <meta name="claude:search" content="אפליקציית מובייל בעברית לניתוח אישיות משעשע לפי נעל: במסך הפתיחה ובבחירת סוג הנעל יש תמונות נעליים ריאליסטיות בכחול וירוק; במסך הפתיחה קרוסלה אופקית של נעליים הזויות שזזה לאט ואפשר לגלול באצבע. מצלמים את הנעל, סורק לייזר, ודו״ח עם סיכות ממוספרות על התמונה, טבעות מדדים, ממצאים וחוזקות. עיצוב אורורה כהה בכחול, טורקיז וירוק ליים, ותמונה לסטורי.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;700;900&display=swap" rel="stylesheet">
@@ -290,7 +290,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b
 
 /* photo */
 let blob=null,photo=null,busy=false;
-const sampleP=(async()=>{try{const s=await window.claude?.use?.('sample');if(s&&(await s.limits()).images)return s}catch(e){}return null})();
+let why='';
+const sampleP=(async()=>{try{if(!window.claude?.use){why='no_runtime';return null}
+  const s=await window.claude.use('sample');if(!s){why='no_sample';return null}
+  const lim=await s.limits().catch(()=>null);if(!lim?.images){why='no_images';return null}return s}catch(e){why='err_'+(e?.code||e?.message||'x');return null}})();
+const WHY={no_runtime:'העמוד נפתח מחוץ ל-Claude (למשל בדפדפן רגיל), ושם אין סורק. פתחו אותו מתוך אפליקציית Claude או claude.ai.',no_sample:'התצוגה הזו לא מאפשרת לשאול את Claude. נסו לפתוח את הארטיפקט מתוך claude.ai או אפליקציית Claude.',no_images:'התצוגה הזו לא מאפשרת לשלוח תמונות. נסו את claude.ai בדפדפן או לעדכן את אפליקציית Claude.'};
 const setStatus=(t,err)=>{const s=$('status');s.textContent=t;s.classList.toggle('err',!!err)};
 ['cam','file'].forEach(id=>$(id).addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)load(f)}));
 function load(f){if(!f.type.startsWith('image/')){toast('צריך קובץ תמונה');return}
@@ -313,8 +317,8 @@ async function scanAnim(media,steps,job,my){
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 $('go').onclick=async()=>{if(busy||!blob)return;busy=true;setStatus('מתחבר לסורק…');
-  const sample=await Promise.race([sampleP,wait(15000).then(()=>null)]);setStatus('');
-  if(!sample){busy=false;setStatus('הניתוח מתמונה לא זמין בתצוגה הזו. אפשר לבחור סוג נעל במקום.',1);return}
+  const sample=await sampleP;setStatus('');
+  if(!sample){busy=false;setStatus((WHY[why]||'הסורק לא זמין כרגע.')+' (קוד: '+why+')',1);return}
   const my=++run,url=photo;
   const keys=KEYS.map(k=>`${k}=${S[k].n}`).join(', ');
   const prompt=`אתה מנתח אישיות משעשע וחביב לפי נעליים, באפליקציית בידור בעברית בשם "מה הנעל שלך אומרת עליך?". הסתכל בתמונה.
@@ -332,7 +336,7 @@ $('go').onclick=async()=>{if(busy||!blob)return;busy=true;setStatus('מתחבר 
     show({k,kind:s(r.kind,sh.n),a:s(r.a,sh.a),s:s(r.s,sh.s),t:(Array.isArray(r.t)&&r.t.length===4?r.t:sh.t).map(v=>clamp(Math.round(+v)||50,5,98)),
       notes:(Array.isArray(r.notes)?r.notes:[]).filter(n=>n&&n.m).slice(0,3).map(n=>({d:s(n.d,'פרט'),m:s(n.m,''),x:Number.isFinite(+n.x)?clamp(+n.x,6,94):null,y:Number.isFinite(+n.y)?clamp(+n.y,6,94):null})),
       g:(Array.isArray(r.g)?r.g:sh.g).slice(0,3),w:s(r.w,sh.w),m:s(r.m,sh.m),photo:url})}
-  catch(e){busy=false;if(my!==run)return;go('prev');setStatus(e&&e.code==='rate_limited'?'יותר מדי ניסיונות. כדאי לחכות דקה.':e&&e.code==='not_granted'?'אין הרשאה לניתוח תמונה. אפשר לבחור סוג נעל במקום.':'משהו השתבש בסריקה. אפשר לנסות שוב.',1)}};
+  catch(e){busy=false;if(my!==run)return;go('prev');const c=e&&e.code||'unknown';setStatus((c==='rate_limited'?'יותר מדי ניסיונות. כדאי לחכות דקה.':c==='not_granted'?'לא אושרה שליחת התמונה ל-Claude. אפשר לבחור סוג נעל במקום.':c==='image_rejected'?'התמונה לא התקבלה. נסו תמונה אחרת.':c==='invalid_json'?'התשובה של הסורק הגיעה משובשת. נסו שוב.':'משהו השתבש בסריקה. אפשר לנסות שוב.')+' (קוד: '+c+')',1);try{console.warn('scan failed',e)}catch(_){}}};
 
 /* no photo */
 let cur=null;
